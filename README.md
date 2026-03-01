@@ -1,4 +1,4 @@
-#Placement Portal Application
+# Placement Portal Application
 
 A web application built with Flask, SQLite, and Bootstrap that allows
 Admin, Companies, and Students to manage campus placement activities.
