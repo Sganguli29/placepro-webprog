@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Manage Companies</h2>
+<form class="d-flex gap-2 mt-3 mb-3" method="GET">
+  <input type="text" name="search" class="form-control"
+    placeholder="Search by company name or industry..." value="{{ search }}">
+  <button class="btn btn-primary">Search</button>
+  <a href="{{ url_for('admin_companies') }}" class="btn btn-outline-secondary">Clear</a>
+</form>
+<table class="table table-striped">
+  <thead class="table-dark">
+    <tr>
+      <th>ID</th><th>Company</th><th>Industry</th>
+      <th>HR Contact</th><th>Status</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for c in companies %}
+    <tr>
+      <td>{{ c.id }}</td>
+      <td>{{ c.company_name }}</td>
+      <td>{{ c.industry }}</td>
+      <td>{{ c.hr_contact }}</td>
+      <td>
+        {% if c.approval_status == 'Approved' %}
+          <span class="badge bg-success">Approved</span>
+        {% elif c.approval_status == 'Rejected' %}
+          <span class="badge bg-danger">Rejected</span>
+        {% else %}
+          <span class="badge bg-warning text-dark">Pending</span>
+        {% endif %}
+        {% if c.is_blacklisted %}
+          <span class="badge bg-dark ms-1">Blacklisted</span>
+        {% endif %}
+      </td>
+      <td class="d-flex gap-1">
+        <a href="{{ url_for('approve_company', id=c.id) }}" class="btn btn-sm btn-success">Approve</a>
+        <a href="{{ url_for('reject_company', id=c.id) }}" class="btn btn-sm btn-danger">Reject</a>
+        <a href="{{ url_for('blacklist_company', id=c.id) }}" class="btn btn-sm btn-dark">Blacklist</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

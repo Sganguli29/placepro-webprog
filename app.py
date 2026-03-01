@@ -162,6 +162,120 @@ def register_company():
         return redirect(url_for('login'))
     return render_template('register_company.html')
 
+@app.route('/admin/dashboard')
+@login_required
+@admin_required
+def admin_dashboard():
+    return render_template('admin/dashboard.html',
+        students=Student.query.count(),
+        companies=Company.query.count(),
+        drives=PlacementDrive.query.count(),
+        applications=Application.query.count())
+
+@app.route('/admin/companies')
+@login_required
+@admin_required
+def admin_companies():
+    search = request.args.get('search', '')
+    if search:
+        companies = Company.query.filter(
+            (Company.company_name.ilike(f'%{search}%')) |
+            (Company.industry.ilike(f'%{search}%'))
+        ).all()
+    else:
+        companies = Company.query.all()
+    return render_template('admin/companies.html', companies=companies, search=search)
+
+@app.route('/admin/approve_company/<int:id>')
+@login_required
+@admin_required
+def approve_company(id):
+    c = Company.query.get_or_404(id)
+    c.approval_status = 'Approved'
+    db.session.commit()
+    flash('Company approved.', 'success')
+    return redirect(url_for('admin_companies'))
+
+@app.route('/admin/reject_company/<int:id>')
+@login_required
+@admin_required
+def reject_company(id):
+    c = Company.query.get_or_404(id)
+    c.approval_status = 'Rejected'
+    db.session.commit()
+    flash('Company rejected.', 'warning')
+    return redirect(url_for('admin_companies'))
+
+@app.route('/admin/blacklist_company/<int:id>')
+@login_required
+@admin_required
+def blacklist_company(id):
+    c = Company.query.get_or_404(id)
+    c.is_blacklisted = True
+    c.user.is_active = False
+    db.session.commit()
+    flash('Company blacklisted.', 'danger')
+    return redirect(url_for('admin_companies'))
+
+@app.route('/admin/students')
+@login_required
+@admin_required
+def admin_students():
+    search = request.args.get('search', '')
+    if search:
+        students = Student.query.join(User).filter(
+            (User.username.ilike(f'%{search}%')) |
+            (Student.full_name.ilike(f'%{search}%')) |
+            (User.email.ilike(f'%{search}%'))
+        ).all()
+    else:
+        students = Student.query.all()
+    return render_template('admin/students.html', students=students, search=search)
+
+@app.route('/admin/blacklist_student/<int:id>')
+@login_required
+@admin_required
+def blacklist_student(id):
+    s = Student.query.get_or_404(id)
+    s.is_blacklisted = True
+    s.user.is_active = False
+    db.session.commit()
+    flash('Student blacklisted.', 'danger')
+    return redirect(url_for('admin_students'))
+
+@app.route('/admin/drives')
+@login_required
+@admin_required
+def admin_drives():
+    return render_template('admin/drives.html', drives=PlacementDrive.query.all())
+
+@app.route('/admin/approve_drive/<int:id>')
+@login_required
+@admin_required
+def approve_drive(id):
+    d = PlacementDrive.query.get_or_404(id)
+    d.status = 'Approved'
+    db.session.commit()
+    flash('Drive approved.', 'success')
+    return redirect(url_for('admin_drives'))
+
+@app.route('/admin/reject_drive/<int:id>')
+@login_required
+@admin_required
+def reject_drive(id):
+    d = PlacementDrive.query.get_or_404(id)
+    d.status = 'Rejected'
+    db.session.commit()
+    flash('Drive rejected.', 'warning')
+    return redirect(url_for('admin_drives'))
+
+@app.route('/admin/applications')
+@login_required
+@admin_required
+def admin_applications():
+    return render_template('admin/all_applications.html',
+        applications=Application.query.all())
+
 
 if __name__ == '__main__':
     app.run(debug=True)

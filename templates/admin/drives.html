@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Manage Placement Drives</h2>
+<table class="table table-striped mt-3">
+  <thead class="table-dark">
+    <tr>
+      <th>ID</th><th>Job Title</th><th>Company</th>
+      <th>Skills</th><th>Salary</th><th>Status</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for d in drives %}
+    <tr>
+      <td>{{ d.id }}</td>
+      <td>{{ d.job_title }}</td>
+      <td>{{ d.company.company_name }}</td>
+      <td>{{ d.required_skills }}</td>
+      <td>{{ d.salary_range }}</td>
+      <td>
+        {% if d.status == 'Approved' %}
+          <span class="badge bg-success">Approved</span>
+        {% elif d.status == 'Rejected' %}
+          <span class="badge bg-danger">Rejected</span>
+        {% elif d.status == 'Closed' %}
+          <span class="badge bg-secondary">Closed</span>
+        {% else %}
+          <span class="badge bg-warning text-dark">Pending</span>
+        {% endif %}
+      </td>
+      <td class="d-flex gap-1">
+        <a href="{{ url_for('approve_drive', id=d.id) }}" class="btn btn-sm btn-success">Approve</a>
+        <a href="{{ url_for('reject_drive', id=d.id) }}" class="btn btn-sm btn-danger">Reject</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

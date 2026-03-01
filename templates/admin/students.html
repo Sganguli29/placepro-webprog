@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Manage Students</h2>
+<form class="d-flex gap-2 mt-3 mb-3" method="GET">
+  <input type="text" name="search" class="form-control"
+    placeholder="Search by name, username or email..." value="{{ search }}">
+  <button class="btn btn-primary">Search</button>
+  <a href="{{ url_for('admin_students') }}" class="btn btn-outline-secondary">Clear</a>
+</form>
+<table class="table table-striped">
+  <thead class="table-dark">
+    <tr>
+      <th>ID</th><th>Name</th><th>Email</th>
+      <th>Dept</th><th>CGPA</th><th>Status</th><th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for s in students %}
+    <tr>
+      <td>{{ s.id }}</td>
+      <td>{{ s.full_name }}</td>
+      <td>{{ s.user.email }}</td>
+      <td>{{ s.department }}</td>
+      <td>{{ s.cgpa }}</td>
+      <td>
+        {% if s.is_blacklisted %}
+          <span class="badge bg-danger">Blacklisted</span>
+        {% else %}
+          <span class="badge bg-success">Active</span>
+        {% endif %}
+      </td>
+      <td>
+        <a href="{{ url_for('blacklist_student', id=s.id) }}" 
+           class="btn btn-sm btn-danger">Blacklist</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

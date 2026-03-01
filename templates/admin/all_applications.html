@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>All Applications</h2>
+<table class="table table-striped mt-3">
+  <thead class="table-dark">
+    <tr>
+      <th>ID</th><th>Student</th><th>Drive</th>
+      <th>Company</th><th>Applied On</th><th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for a in applications %}
+    <tr>
+      <td>{{ a.id }}</td>
+      <td>{{ a.student.full_name }}</td>
+      <td>{{ a.drive.job_title }}</td>
+      <td>{{ a.drive.company.company_name }}</td>
+      <td>{{ a.applied_at.strftime('%d %b %Y') }}</td>
+      <td><span class="badge bg-info">{{ a.status }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
