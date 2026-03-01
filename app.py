@@ -63,6 +63,105 @@ def seed_admin():
 with app.app_context():
     db.create_all()
     seed_admin()
+
+@app.route('/')
+def index():
+    return redirect(url_for('login'))
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        email    = request.form.get('email')
+        password = request.form.get('password')
+        user     = User.query.filter_by(email=email).first()
+
+        if not user or not check_password_hash(user.password, password):
+            flash('Invalid email or password.', 'danger')
+            return redirect(url_for('login'))
+
+        if not user.is_active:
+            flash('Your account has been deactivated.', 'danger')
+            return redirect(url_for('login'))
+
+        login_user(user)
+        if user.role == 'admin':
+            return redirect(url_for('admin_dashboard'))
+        elif user.role == 'company':
+            return redirect(url_for('company_dashboard'))
+        else:
+            return redirect(url_for('student_dashboard'))
+
+    return render_template('login.html')
+
+@app.route('/logout')
+@login_required
+def logout():
+    logout_user()
+    return redirect(url_for('login'))
  
+@app.route('/register/student', methods=['GET', 'POST'])
+def register_student():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        if User.query.filter_by(email=email).first():
+            flash('Email already registered.', 'danger')
+            return redirect(url_for('register_student'))
+
+        user = User(username=request.form.get('username'), email=email,
+                    password=generate_password_hash(request.form.get('password')),
+                    role='student')
+        db.session.add(user)
+        db.session.flush()
+
+        resume_filename = None
+        if 'resume' in request.files:
+            file = request.files['resume']
+            if file.filename != '':
+                resume_filename = secure_filename(file.filename)
+                file.save(os.path.join(app.config['UPLOAD_FOLDER'], resume_filename))
+
+        student = Student(
+            user_id=user.id,
+            full_name=request.form.get('full_name'),
+            phone=request.form.get('phone'),
+            department=request.form.get('department'),
+            cgpa=float(request.form.get('cgpa') or 0),
+            skills=request.form.get('skills'),
+            resume_filename=resume_filename
+        )
+        db.session.add(student)
+        db.session.commit()
+        flash('Registered successfully! Please login.', 'success')
+        return redirect(url_for('login'))
+    return render_template('register_student.html')
+
+@app.route('/register/company', methods=['GET', 'POST'])
+def register_company():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        if User.query.filter_by(email=email).first():
+            flash('Email already registered.', 'danger')
+            return redirect(url_for('register_company'))
+
+        user = User(username=request.form.get('username'), email=email,
+                    password=generate_password_hash(request.form.get('password')),
+                    role='company')
+        db.session.add(user)
+        db.session.flush()
+
+        company = Company(
+            user_id=user.id,
+            company_name=request.form.get('company_name'),
+            industry=request.form.get('industry'),
+            hr_contact=request.form.get('hr_contact'),
+            website=request.form.get('website')
+        )
+        db.session.add(company)
+        db.session.commit()
+        flash('Registration submitted! Awaiting admin approval.', 'info')
+        return redirect(url_for('login'))
+    return render_template('register_company.html')
+
+
 if __name__ == '__main__':
     app.run(debug=True)
