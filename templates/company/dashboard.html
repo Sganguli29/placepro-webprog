@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>{{ company.company_name }} — Dashboard</h2>
+<p>Industry: {{ company.industry }} | Status:
+  {% if company.approval_status == 'Approved' %}
+    <span class="badge bg-success">Approved</span>
+  {% else %}
+    <span class="badge bg-warning text-dark">{{ company.approval_status }}</span>
+  {% endif %}
+</p>
+{% if company.approval_status == 'Approved' %}
+  <a href="{{ url_for('create_drive') }}" class="btn btn-primary mb-3">+ Post New Drive</a>
+{% else %}
+  <div class="alert alert-warning">Awaiting admin approval. You cannot post drives yet.</div>
+{% endif %}
+<h4>Your Placement Drives</h4>
+<table class="table table-striped">
+  <thead class="table-dark">
+    <tr>
+      <th>Job Title</th><th>Skills</th><th>Salary</th>
+      <th>Deadline</th><th>Status</th><th>Applicants</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for d in drives %}
+    <tr>
+      <td>{{ d.job_title }}</td>
+      <td>{{ d.required_skills }}</td>
+      <td>{{ d.salary_range }}</td>
+      <td>{{ d.deadline.strftime('%d %b %Y') if d.deadline else 'N/A' }}</td>
+      <td>
+        {% if d.status == 'Approved' %}
+          <span class="badge bg-success">Approved</span>
+        {% elif d.status == 'Closed' %}
+          <span class="badge bg-secondary">Closed</span>
+        {% else %}
+          <span class="badge bg-warning text-dark">{{ d.status }}</span>
+        {% endif %}
+      </td>
+      <td>{{ d.applications|length }}</td>
+      <td class="d-flex gap-1">
+        <a href="{{ url_for('view_applicants', id=d.id) }}" class="btn btn-sm btn-info">Applicants</a>
+        <a href="{{ url_for('close_drive', id=d.id) }}" class="btn btn-sm btn-warning">Close</a>
+        <a href="{{ url_for('delete_drive', id=d.id) }}" class="btn btn-sm btn-danger">Delete</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

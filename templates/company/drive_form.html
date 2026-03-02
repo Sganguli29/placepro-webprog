@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Post New Placement Drive</h2>
+<form method="POST" class="mt-3">
+  <div class="mb-3">
+    <label class="form-label">Job Title</label>
+    <input type="text" name="job_title" class="form-control" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Job Description</label>
+    <textarea name="job_description" class="form-control" rows="3"></textarea>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Eligibility Criteria</label>
+    <input type="text" name="eligibility_criteria" class="form-control">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Required Skills</label>
+    <input type="text" name="required_skills" class="form-control" placeholder="Python, Flask, SQL">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Experience Required</label>
+    <input type="text" name="experience_required" class="form-control" placeholder="0-1 years">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Salary Range</label>
+    <input type="text" name="salary_range" class="form-control" placeholder="6-8 LPA">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Application Deadline</label>
+    <input type="date" name="deadline" class="form-control">
+  </div>
+  <button type="submit" class="btn btn-primary">Submit for Approval</button>
+  <a href="{{ url_for('company_dashboard') }}" class="btn btn-secondary ms-2">Cancel</a>
+</form>
+{% endblock %}

@@ -34,10 +34,14 @@
         {% endif %}
       </td>
       <td class="d-flex gap-1">
-        <a href="{{ url_for('approve_company', id=c.id) }}" class="btn btn-sm btn-success">Approve</a>
-        <a href="{{ url_for('reject_company', id=c.id) }}" class="btn btn-sm btn-danger">Reject</a>
-        <a href="{{ url_for('blacklist_company', id=c.id) }}" class="btn btn-sm btn-dark">Blacklist</a>
-      </td>
+        {% if c.approval_status == 'Pending' %}
+            <a href="{{ url_for('approve_company', id=c.id) }}" class="btn btn-sm btn-success">Approve</a>
+            <a href="{{ url_for('reject_company', id=c.id) }}" class="btn btn-sm btn-danger">Reject</a>
+        {% endif %}
+        {% if not c.is_blacklisted %}
+            <a href="{{ url_for('blacklist_company', id=c.id) }}" class="btn btn-sm btn-dark">Blacklist</a>
+        {% endif %}
+    </td>
     </tr>
     {% endfor %}
   </tbody>

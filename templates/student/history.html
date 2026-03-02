@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Application History</h2>
+<table class="table table-striped mt-3">
+  <thead class="table-dark">
+    <tr>
+      <th>Drive</th><th>Company</th>
+      <th>Skills Required</th><th>Applied On</th><th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for a in applications %}
+    <tr>
+      <td>{{ a.drive.job_title }}</td>
+      <td>{{ a.drive.company.company_name }}</td>
+      <td>{{ a.drive.required_skills }}</td>
+      <td>{{ a.applied_at.strftime('%d %b %Y') }}</td>
+      <td><span class="badge bg-info">{{ a.status }}</span></td>
+    </tr>
+    {% else %}
+      <tr>
+        <td colspan="5" class="text-center text-muted">No applications yet.</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

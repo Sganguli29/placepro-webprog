@@ -28,9 +28,13 @@
         {% endif %}
       </td>
       <td class="d-flex gap-1">
-        <a href="{{ url_for('approve_drive', id=d.id) }}" class="btn btn-sm btn-success">Approve</a>
-        <a href="{{ url_for('reject_drive', id=d.id) }}" class="btn btn-sm btn-danger">Reject</a>
-      </td>
+        {% if d.status == 'Pending' %}
+            <a href="{{ url_for('approve_drive', id=d.id) }}" class="btn btn-sm btn-success">Approve</a>
+            <a href="{{ url_for('reject_drive', id=d.id) }}" class="btn btn-sm btn-danger">Reject</a>
+        {% else %}
+            <span class="text-muted small">No actions</span>
+        {% endif %}
+    </td>
     </tr>
     {% endfor %}
   </tbody>

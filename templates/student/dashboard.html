@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Welcome, {{ student.full_name or current_user.username }}!</h2>
+
+<form class="d-flex gap-2 mt-3 mb-3" method="GET">
+  <input type="text" name="search" class="form-control"
+    placeholder="Search by job title, company, or skills..." value="{{ search }}">
+  <button class="btn btn-primary">Search</button>
+  <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline-secondary">Clear</a>
+</form>
+
+<h4>Available Drives</h4>
+<table class="table table-striped">
+  <thead class="table-dark">
+    <tr>
+      <th>Job Title</th><th>Company</th><th>Skills</th>
+      <th>Salary</th><th>Deadline</th><th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for d in drives %}
+    <tr>
+      <td>{{ d.job_title }}</td>
+      <td>{{ d.company.company_name }}</td>
+      <td>{{ d.required_skills }}</td>
+      <td>{{ d.salary_range }}</td>
+      <td>{{ d.deadline.strftime('%d %b %Y') if d.deadline else 'N/A' }}</td>
+      <td>
+        {% if d.id in applied_ids %}
+          <span class="badge bg-secondary">Applied</span>
+        {% else %}
+          <a href="{{ url_for('apply_drive', drive_id=d.id) }}" class="btn btn-sm btn-primary">Apply</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h4 class="mt-4">My Applications</h4>
+<table class="table table-striped">
+  <thead class="table-dark">
+    <tr><th>Drive</th><th>Company</th><th>Applied On</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    {% for a in my_apps %}
+    <tr>
+      <td>{{ a.drive.job_title }}</td>
+      <td>{{ a.drive.company.company_name }}</td>
+      <td>{{ a.applied_at.strftime('%d %b %Y') }}</td>
+      <td>
+        {% if a.status == 'Selected' or a.status == 'Placed' %}
+          <span class="badge bg-success">{{ a.status }} 🎉</span>
+        {% elif a.status == 'Rejected' %}
+          <span class="badge bg-danger">{{ a.status }}</span>
+        {% elif a.status in ['Shortlisted', 'Interview'] %}
+          <span class="badge bg-warning text-dark">{{ a.status }}</span>
+        {% else %}
+          <span class="badge bg-info">{{ a.status }}</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
