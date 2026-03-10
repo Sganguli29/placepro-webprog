@@ -19,7 +19,7 @@ login_manager.login_view = 'login'
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-# Role decorators
+
 def admin_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -105,7 +105,7 @@ def register_student():
         email    = request.form.get('email')
         username = request.form.get('username')
 
-        # FIX 4: Check if email is blacklisted
+     
         existing_user = User.query.filter_by(email=email).first()
         if existing_user:
             if not existing_user.is_active:
@@ -114,7 +114,7 @@ def register_student():
                 flash('Email already registered.', 'danger')
             return redirect(url_for('register_student'))
 
-        # FIX 6: Check username uniqueness
+       
         if User.query.filter_by(username=username).first():
             flash('Username already taken.', 'danger')
             return redirect(url_for('register_student'))
@@ -153,7 +153,6 @@ def register_company():
         email    = request.form.get('email')
         username = request.form.get('username')
 
-        # FIX 4: Check if email is blacklisted
         existing_user = User.query.filter_by(email=email).first()
         if existing_user:
             if not existing_user.is_active:
@@ -162,7 +161,7 @@ def register_company():
                 flash('Email already registered.', 'danger')
             return redirect(url_for('register_company'))
 
-        # FIX 6: Check username uniqueness
+        
         if User.query.filter_by(username=username).first():
             flash('Username already taken.', 'danger')
             return redirect(url_for('register_company'))
@@ -547,6 +546,31 @@ def student_history():
     student = Student.query.filter_by(user_id=current_user.id).first()
     apps    = Application.query.filter_by(student_id=student.id).all()
     return render_template('student/history.html', applications=apps)
+
+
+@app.route('/admin/charts')
+@login_required
+@admin_required
+def admin_charts():
+    # Application status distribution
+    statuses = ['Applied', 'Shortlisted', 'Interview', 'Selected', 'Rejected', 'Placed']
+    status_counts = [Application.query.filter_by(status=s).count() for s in statuses]
+
+    # Drives per company
+    companies = Company.query.filter_by(approval_status='Approved').all()
+    company_names = [c.company_name for c in companies]
+    drive_counts = [len(c.drives) for c in companies]
+
+    return render_template('admin/charts.html',
+        statuses=statuses,
+        status_counts=status_counts,
+        company_names=company_names,
+        drive_counts=drive_counts,
+        total_students=Student.query.count(),
+        total_companies=Company.query.count(),
+        total_drives=PlacementDrive.query.count(),
+        total_applications=Application.query.count()
+    )
 
 if __name__ == '__main__':
     app.run(debug=True)

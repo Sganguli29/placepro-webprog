@@ -18,6 +18,7 @@
             <a class="nav-link" href="{{ url_for('admin_students') }}">Students</a>
             <a class="nav-link" href="{{ url_for('admin_drives') }}">Drives</a>
             <a class="nav-link" href="{{ url_for('admin_applications') }}">Applications</a>
+            <a class="nav-link" href="{{ url_for('admin_charts') }}">Charts</a>
           {% elif current_user.role == 'company' %}
             <a class="nav-link" href="{{ url_for('company_dashboard') }}">Dashboard</a>
           {% else %}

@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="mb-4">Charts & Analytics</h2>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card text-white bg-primary text-center p-3">
+      <h5>Students</h5><h2>{{ total_students }}</h2>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-white bg-success text-center p-3">
+      <h5>Companies</h5><h2>{{ total_companies }}</h2>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-white bg-warning text-center p-3">
+      <h5>Drives</h5><h2>{{ total_drives }}</h2>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-white bg-info text-center p-3">
+      <h5>Applications</h5><h2>{{ total_applications }}</h2>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4">
+  <!-- Application Status Pie Chart -->
+  <div class="col-md-6">
+    <div class="card p-3">
+      <h5 class="card-title">Application Status Distribution</h5>
+      <canvas id="statusChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Drives per Company Bar Chart -->
+  <div class="col-md-6">
+    <div class="card p-3">
+      <h5 class="card-title">Drives per Company</h5>
+      <canvas id="drivesChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Overall Stats Bar Chart -->
+  <div class="col-md-12">
+    <div class="card p-3">
+      <h5 class="card-title">Overall Portal Statistics</h5>
+      <canvas id="overallChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // Application Status Pie Chart
+  new Chart(document.getElementById('statusChart'), {
+    type: 'pie',
+    data: {
+      labels: {{ statuses | tojson }},
+      datasets: [{
+        data: {{ status_counts | tojson }},
+        backgroundColor: [
+          '#0dcaf0', '#ffc107', '#0d6efd',
+          '#198754', '#dc3545', '#6f42c1'
+        ]
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { position: 'bottom' }
+      }
+    }
+  });
+
+  // Drives per Company Bar Chart
+  new Chart(document.getElementById('drivesChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ company_names | tojson }},
+      datasets: [{
+        label: 'Number of Drives',
+        data: {{ drive_counts | tojson }},
+        backgroundColor: '#0d6efd'
+      }]
+    },
+    options: {
+      scales: {
+        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+      }
+    }
+  });
+
+  // Overall Stats Bar Chart
+  new Chart(document.getElementById('overallChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Students', 'Companies', 'Drives', 'Applications'],
+      datasets: [{
+        label: 'Total Count',
+        data: [
+          {{ total_students }},
+          {{ total_companies }},
+          {{ total_drives }},
+          {{ total_applications }}
+        ],
+        backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#0dcaf0']
+      }]
+    },
+    options: {
+      scales: {
+        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+      }
+    }
+  });
+</script>
+{% endblock %}
