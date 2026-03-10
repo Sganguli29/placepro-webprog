@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Company Profile</h2>
+<div class="card mt-3">
+  <div class="card-body">
+    <h4>{{ company.company_name }}</h4>
+    <p><strong>Email:</strong> {{ company.user.email }}</p>
+    <p><strong>Username:</strong> {{ company.user.username }}</p>
+    <p><strong>Industry:</strong> {{ company.industry }}</p>
+    <p><strong>HR Contact:</strong> {{ company.hr_contact }}</p>
+    <p><strong>Website:</strong> 
+      {% if company.website %}
+        <a href="{{ company.website }}" target="_blank">{{ company.website }}</a>
+      {% else %}
+        N/A
+      {% endif %}
+    </p>
+    <p><strong>Approval Status:</strong>
+      {% if company.approval_status == 'Approved' %}
+        <span class="badge bg-success">Approved</span>
+      {% elif company.approval_status == 'Rejected' %}
+        <span class="badge bg-danger">Rejected</span>
+      {% else %}
+        <span class="badge bg-warning text-dark">Pending</span>
+      {% endif %}
+    </p>
+    <p><strong>Blacklisted:</strong>
+      {% if company.is_blacklisted %}
+        <span class="badge bg-dark">Yes</span>
+      {% else %}
+        <span class="badge bg-success">No</span>
+      {% endif %}
+    </p>
+    <h5 class="mt-4">Placement Drives</h5>
+    <table class="table table-striped">
+      <thead class="table-dark">
+        <tr><th>Job Title</th><th>Status</th><th>Applicants</th></tr>
+      </thead>
+      <tbody>
+        {% for d in company.drives %}
+        <tr>
+          <td>{{ d.job_title }}</td>
+          <td><span class="badge bg-info">{{ d.status }}</span></td>
+          <td>{{ d.applications|length }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="3" class="text-center text-muted">No drives posted yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<a href="{{ url_for('admin_companies') }}" class="btn btn-secondary mt-3">← Back</a>
+{% endblock %}

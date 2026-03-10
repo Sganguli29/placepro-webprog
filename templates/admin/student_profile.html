@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Student Profile</h2>
+<div class="card mt-3">
+  <div class="card-body">
+    <h4>{{ student.full_name }}</h4>
+    <p><strong>Email:</strong> {{ student.user.email }}</p>
+    <p><strong>Username:</strong> {{ student.user.username }}</p>
+    <p><strong>Phone:</strong> {{ student.phone }}</p>
+    <p><strong>Department:</strong> {{ student.department }}</p>
+    <p><strong>CGPA:</strong> {{ student.cgpa }}</p>
+    <p><strong>Skills:</strong> {{ student.skills }}</p>
+    <p><strong>Status:</strong>
+      {% if student.is_blacklisted %}
+        <span class="badge bg-danger">Blacklisted</span>
+      {% else %}
+        <span class="badge bg-success">Active</span>
+      {% endif %}
+    </p>
+    {% if student.resume_filename %}
+      <a href="{{ url_for('static', filename='uploads/' + student.resume_filename) }}"
+         class="btn btn-primary" target="_blank">📄 View Resume</a>
+    {% else %}
+      <p class="text-muted">No resume uploaded.</p>
+    {% endif %}
+  </div>
+</div>
+<a href="{{ url_for('admin_students') }}" class="btn btn-secondary mt-3">← Back</a>
+{% endblock %}

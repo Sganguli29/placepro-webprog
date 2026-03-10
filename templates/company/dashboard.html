@@ -40,6 +40,9 @@
       <td>{{ d.applications|length }}</td>
       <td class="d-flex gap-1">
         <a href="{{ url_for('view_applicants', id=d.id) }}" class="btn btn-sm btn-info">Applicants</a>
+        {% if d.status == 'Pending' %}
+          <a href="{{ url_for('edit_drive', id=d.id) }}" class="btn btn-sm btn-secondary">Edit</a>
+        {% endif %}
         <a href="{{ url_for('close_drive', id=d.id) }}" class="btn btn-sm btn-warning">Close</a>
         <a href="{{ url_for('delete_drive', id=d.id) }}" class="btn btn-sm btn-danger">Delete</a>
       </td>

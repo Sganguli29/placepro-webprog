@@ -23,6 +23,33 @@
     </div>
   </div>
 </div>
+
+{% if pending_companies > 0 or pending_drives > 0 %}
+<div class="mt-4">
+  <h5>⚠️ Pending Approvals</h5>
+  <div class="row g-2">
+    {% if pending_companies > 0 %}
+    <div class="col-md-3">
+      <div class="card border-warning text-center p-3">
+        <h6>Companies Pending</h6>
+        <h3 class="text-warning">{{ pending_companies }}</h3>
+        <a href="{{ url_for('admin_companies') }}" class="btn btn-sm btn-warning mt-2">Review</a>
+      </div>
+    </div>
+    {% endif %}
+    {% if pending_drives > 0 %}
+    <div class="col-md-3">
+      <div class="card border-warning text-center p-3">
+        <h6>Drives Pending</h6>
+        <h3 class="text-warning">{{ pending_drives }}</h3>
+        <a href="{{ url_for('admin_drives') }}" class="btn btn-sm btn-warning mt-2">Review</a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 <div class="mt-4 d-flex gap-2 flex-wrap">
   <a href="{{ url_for('admin_companies') }}" class="btn btn-outline-primary">Manage Companies</a>
   <a href="{{ url_for('admin_students') }}" class="btn btn-outline-success">Manage Students</a>

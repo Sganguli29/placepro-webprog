@@ -34,14 +34,26 @@
         {% endif %}
       </td>
       <td class="d-flex gap-1">
+        <a href="{{ url_for('admin_view_company', id=c.id) }}"
+           class="btn btn-sm btn-info">View Profile</a>
         {% if c.approval_status == 'Pending' %}
-            <a href="{{ url_for('approve_company', id=c.id) }}" class="btn btn-sm btn-success">Approve</a>
-            <a href="{{ url_for('reject_company', id=c.id) }}" class="btn btn-sm btn-danger">Reject</a>
+          <a href="{{ url_for('approve_company', id=c.id) }}"
+             class="btn btn-sm btn-success">Approve</a>
+          <a href="{{ url_for('reject_company', id=c.id) }}"
+             class="btn btn-sm btn-danger">Reject</a>
         {% endif %}
-        {% if not c.is_blacklisted %}
-            <a href="{{ url_for('blacklist_company', id=c.id) }}" class="btn btn-sm btn-dark">Blacklist</a>
+        {% if c.is_blacklisted %}
+          <a href="{{ url_for('unblacklist_company', id=c.id) }}"
+             class="btn btn-sm btn-success">Unblacklist</a>
+        {% else %}
+          <a href="{{ url_for('blacklist_company', id=c.id) }}"
+             class="btn btn-sm btn-dark">Blacklist</a>
         {% endif %}
-    </td>
+      </td>
+    </tr>
+    {% else %}
+    <tr>
+      <td colspan="6" class="text-center text-muted">No companies found.</td>
     </tr>
     {% endfor %}
   </tbody>

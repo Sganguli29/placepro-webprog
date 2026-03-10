@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>{{ drive.job_title }}</h2>
+<div class="card mt-3">
+  <div class="card-body">
+    <p><strong>Company:</strong> {{ drive.company.company_name }}</p>
+    <p><strong>Industry:</strong> {{ drive.company.industry }}</p>
+    <p><strong>Status:</strong>
+      {% if drive.status == 'Approved' %}
+        <span class="badge bg-success">Approved</span>
+      {% elif drive.status == 'Closed' %}
+        <span class="badge bg-secondary">Closed</span>
+      {% elif drive.status == 'Rejected' %}
+        <span class="badge bg-danger">Rejected</span>
+      {% else %}
+        <span class="badge bg-warning text-dark">Pending</span>
+      {% endif %}
+    </p>
+    <p><strong>Job Description:</strong> {{ drive.job_description }}</p>
+    <p><strong>Eligibility Criteria:</strong> {{ drive.eligibility_criteria }}</p>
+    <p><strong>Required Skills:</strong> {{ drive.required_skills }}</p>
+    <p><strong>Experience Required:</strong> {{ drive.experience_required }}</p>
+    <p><strong>Salary Range:</strong> {{ drive.salary_range }}</p>
+    <p><strong>Deadline:</strong>
+      {{ drive.deadline.strftime('%d %b %Y') if drive.deadline else 'N/A' }}
+    </p>
+    <p><strong>Total Applicants:</strong> {{ drive.applications|length }}</p>
+  </div>
+</div>
+<a href="{{ url_for('company_dashboard') }}" class="btn btn-secondary mt-3">← Back</a>
+{% endblock %}

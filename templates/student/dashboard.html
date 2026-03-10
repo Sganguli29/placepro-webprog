@@ -20,18 +20,35 @@
   <tbody>
     {% for d in drives %}
     <tr>
-      <td>{{ d.job_title }}</td>
+      <td>
+        <a href="{{ url_for('drive_detail_student', drive_id=d.id) }}">{{ d.job_title }}</a>
+      </td>
       <td>{{ d.company.company_name }}</td>
       <td>{{ d.required_skills }}</td>
       <td>{{ d.salary_range }}</td>
       <td>{{ d.deadline.strftime('%d %b %Y') if d.deadline else 'N/A' }}</td>
       <td>
         {% if d.id in applied_ids %}
-          <span class="badge bg-secondary">Applied</span>
+          {% for a in my_apps %}
+            {% if a.drive_id == d.id %}
+              {% if a.status == 'Applied' %}
+                <a href="{{ url_for('withdraw_application', application_id=a.id) }}"
+                   class="btn btn-sm btn-outline-danger"
+                   onclick="return confirm('Withdraw this application?')">Withdraw</a>
+              {% else %}
+                <span class="badge bg-secondary">{{ a.status }}</span>
+              {% endif %}
+            {% endif %}
+          {% endfor %}
         {% else %}
-          <a href="{{ url_for('apply_drive', drive_id=d.id) }}" class="btn btn-sm btn-primary">Apply</a>
+          <a href="{{ url_for('apply_drive', drive_id=d.id) }}"
+             class="btn btn-sm btn-primary">Apply</a>
         {% endif %}
       </td>
+    </tr>
+    {% else %}
+    <tr>
+      <td colspan="6" class="text-center text-muted">No drives found.</td>
     </tr>
     {% endfor %}
   </tbody>
@@ -59,6 +76,10 @@
           <span class="badge bg-info">{{ a.status }}</span>
         {% endif %}
       </td>
+    </tr>
+    {% else %}
+    <tr>
+      <td colspan="4" class="text-center text-muted">No applications yet.</td>
     </tr>
     {% endfor %}
   </tbody>

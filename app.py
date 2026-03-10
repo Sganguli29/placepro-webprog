@@ -6,19 +6,19 @@ from config import Config
 from models import db, User, Student, Company, PlacementDrive, Application
 from functools import wraps
 import os
- 
+
 app = Flask(__name__)
 app.config.from_object(Config)
 db.init_app(app)
- 
+
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
- 
+
 @login_manager.user_loader
 def load_user(user_id):
     return User.query.get(int(user_id))
- 
+
 # Role decorators
 def admin_required(f):
     @wraps(f)
@@ -28,7 +28,7 @@ def admin_required(f):
             return redirect(url_for('login'))
         return f(*args, **kwargs)
     return decorated
- 
+
 def company_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -37,7 +37,7 @@ def company_required(f):
             return redirect(url_for('login'))
         return f(*args, **kwargs)
     return decorated
- 
+
 def student_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -46,7 +46,7 @@ def student_required(f):
             return redirect(url_for('login'))
         return f(*args, **kwargs)
     return decorated
- 
+
 # Admin seed
 def seed_admin():
     if not User.query.filter_by(role='admin').first():
@@ -59,7 +59,7 @@ def seed_admin():
         db.session.add(admin)
         db.session.commit()
         print('Admin seeded: admin@portal.com / admin123')
- 
+
 with app.app_context():
     db.create_all()
     seed_admin()
@@ -80,7 +80,7 @@ def login():
             return redirect(url_for('login'))
 
         if not user.is_active:
-            flash('Your account has been deactivated.', 'danger')
+            flash('Your account has been deactivated or blacklisted.', 'danger')
             return redirect(url_for('login'))
 
         login_user(user)
@@ -98,16 +98,28 @@ def login():
 def logout():
     logout_user()
     return redirect(url_for('login'))
- 
+
 @app.route('/register/student', methods=['GET', 'POST'])
 def register_student():
     if request.method == 'POST':
-        email = request.form.get('email')
-        if User.query.filter_by(email=email).first():
-            flash('Email already registered.', 'danger')
+        email    = request.form.get('email')
+        username = request.form.get('username')
+
+        # FIX 4: Check if email is blacklisted
+        existing_user = User.query.filter_by(email=email).first()
+        if existing_user:
+            if not existing_user.is_active:
+                flash('This email has been blacklisted and cannot register again.', 'danger')
+            else:
+                flash('Email already registered.', 'danger')
             return redirect(url_for('register_student'))
 
-        user = User(username=request.form.get('username'), email=email,
+        # FIX 6: Check username uniqueness
+        if User.query.filter_by(username=username).first():
+            flash('Username already taken.', 'danger')
+            return redirect(url_for('register_student'))
+
+        user = User(username=username, email=email,
                     password=generate_password_hash(request.form.get('password')),
                     role='student')
         db.session.add(user)
@@ -138,12 +150,24 @@ def register_student():
 @app.route('/register/company', methods=['GET', 'POST'])
 def register_company():
     if request.method == 'POST':
-        email = request.form.get('email')
-        if User.query.filter_by(email=email).first():
-            flash('Email already registered.', 'danger')
+        email    = request.form.get('email')
+        username = request.form.get('username')
+
+        # FIX 4: Check if email is blacklisted
+        existing_user = User.query.filter_by(email=email).first()
+        if existing_user:
+            if not existing_user.is_active:
+                flash('This email has been blacklisted and cannot register again.', 'danger')
+            else:
+                flash('Email already registered.', 'danger')
             return redirect(url_for('register_company'))
 
-        user = User(username=request.form.get('username'), email=email,
+        # FIX 6: Check username uniqueness
+        if User.query.filter_by(username=username).first():
+            flash('Username already taken.', 'danger')
+            return redirect(url_for('register_company'))
+
+        user = User(username=username, email=email,
                     password=generate_password_hash(request.form.get('password')),
                     role='company')
         db.session.add(user)
@@ -166,11 +190,15 @@ def register_company():
 @login_required
 @admin_required
 def admin_dashboard():
+    pending_companies = Company.query.filter_by(approval_status='Pending').count()
+    pending_drives    = PlacementDrive.query.filter_by(status='Pending').count()
     return render_template('admin/dashboard.html',
         students=Student.query.count(),
         companies=Company.query.count(),
         drives=PlacementDrive.query.count(),
-        applications=Application.query.count())
+        applications=Application.query.count(),
+        pending_companies=pending_companies,
+        pending_drives=pending_drives)
 
 @app.route('/admin/companies')
 @login_required
@@ -211,11 +239,29 @@ def reject_company(id):
 @admin_required
 def blacklist_company(id):
     c = Company.query.get_or_404(id)
-    c.is_blacklisted = True
-    c.user.is_active = False
+    c.is_blacklisted  = True
+    c.user.is_active  = False
     db.session.commit()
     flash('Company blacklisted.', 'danger')
     return redirect(url_for('admin_companies'))
+
+@app.route('/admin/unblacklist_company/<int:id>')
+@login_required
+@admin_required
+def unblacklist_company(id):
+    c = Company.query.get_or_404(id)
+    c.is_blacklisted  = False
+    c.user.is_active  = True
+    db.session.commit()
+    flash('Company unblacklisted.', 'success')
+    return redirect(url_for('admin_companies'))
+
+@app.route('/admin/company/<int:id>/profile')
+@login_required
+@admin_required
+def admin_view_company(id):
+    company = Company.query.get_or_404(id)
+    return render_template('admin/company_profile.html', company=company)
 
 @app.route('/admin/students')
 @login_required
@@ -237,11 +283,29 @@ def admin_students():
 @admin_required
 def blacklist_student(id):
     s = Student.query.get_or_404(id)
-    s.is_blacklisted = True
-    s.user.is_active = False
+    s.is_blacklisted  = True
+    s.user.is_active  = False
     db.session.commit()
     flash('Student blacklisted.', 'danger')
     return redirect(url_for('admin_students'))
+
+@app.route('/admin/unblacklist_student/<int:id>')
+@login_required
+@admin_required
+def unblacklist_student(id):
+    s = Student.query.get_or_404(id)
+    s.is_blacklisted  = False
+    s.user.is_active  = True
+    db.session.commit()
+    flash('Student unblacklisted.', 'success')
+    return redirect(url_for('admin_students'))
+
+@app.route('/admin/student/<int:id>/profile')
+@login_required
+@admin_required
+def admin_view_student(id):
+    student = Student.query.get_or_404(id)
+    return render_template('admin/student_profile.html', student=student)
 
 @app.route('/admin/drives')
 @login_required
@@ -294,7 +358,7 @@ def create_drive():
         return redirect(url_for('company_dashboard'))
     if request.method == 'POST':
         from datetime import datetime as dt
-        ds = request.form.get('deadline')
+        ds    = request.form.get('deadline')
         drive = PlacementDrive(
             company_id=company.id,
             job_title=request.form.get('job_title'),
@@ -311,11 +375,34 @@ def create_drive():
         return redirect(url_for('company_dashboard'))
     return render_template('company/drive_form.html')
 
+@app.route('/company/drive/edit/<int:id>', methods=['GET', 'POST'])
+@login_required
+@company_required
+def edit_drive(id):
+    drive = PlacementDrive.query.get_or_404(id)
+    if drive.status != 'Pending':
+        flash('You can only edit drives that are still pending approval.', 'warning')
+        return redirect(url_for('company_dashboard'))
+    if request.method == 'POST':
+        from datetime import datetime as dt
+        ds = request.form.get('deadline')
+        drive.job_title            = request.form.get('job_title')
+        drive.job_description      = request.form.get('job_description')
+        drive.eligibility_criteria = request.form.get('eligibility_criteria')
+        drive.required_skills      = request.form.get('required_skills')
+        drive.experience_required  = request.form.get('experience_required')
+        drive.salary_range         = request.form.get('salary_range')
+        drive.deadline             = dt.strptime(ds, '%Y-%m-%d') if ds else None
+        db.session.commit()
+        flash('Drive updated successfully.', 'success')
+        return redirect(url_for('company_dashboard'))
+    return render_template('company/edit_drive.html', drive=drive)
+
 @app.route('/company/drive/close/<int:id>')
 @login_required
 @company_required
 def close_drive(id):
-    drive = PlacementDrive.query.get_or_404(id)
+    drive        = PlacementDrive.query.get_or_404(id)
     drive.status = 'Closed'
     db.session.commit()
     flash('Drive closed.', 'info')
@@ -330,6 +417,13 @@ def delete_drive(id):
     db.session.commit()
     flash('Drive deleted.', 'success')
     return redirect(url_for('company_dashboard'))
+
+@app.route('/company/drive/<int:id>')
+@login_required
+@company_required
+def drive_detail_company(id):
+    drive = PlacementDrive.query.get_or_404(id)
+    return render_template('company/drive_detail.html', drive=drive)
 
 @app.route('/company/drive/<int:id>/applicants')
 @login_required
@@ -350,7 +444,7 @@ def view_student_profile(student_id):
 @login_required
 @company_required
 def update_status(id):
-    application = Application.query.get_or_404(id)
+    application        = Application.query.get_or_404(id)
     application.status = request.form.get('status')
     db.session.commit()
     flash('Status updated.', 'success')
@@ -360,8 +454,8 @@ def update_status(id):
 @login_required
 @student_required
 def student_dashboard():
-    student     = Student.query.filter_by(user_id=current_user.id).first()
-    search      = request.args.get('search', '')
+    student = Student.query.filter_by(user_id=current_user.id).first()
+    search  = request.args.get('search', '')
     if search:
         drives = PlacementDrive.query.filter(
             PlacementDrive.status == 'Approved',
@@ -400,6 +494,30 @@ def apply_drive(drive_id):
     flash('Application submitted successfully!', 'success')
     return redirect(url_for('student_dashboard'))
 
+@app.route('/student/withdraw/<int:application_id>')
+@login_required
+@student_required
+def withdraw_application(application_id):
+    application = Application.query.get_or_404(application_id)
+    student     = Student.query.filter_by(user_id=current_user.id).first()
+    if application.student_id != student.id:
+        flash('Unauthorized action.', 'danger')
+        return redirect(url_for('student_dashboard'))
+    if application.status != 'Applied':
+        flash('You can only withdraw applications that are still pending.', 'warning')
+        return redirect(url_for('student_dashboard'))
+    db.session.delete(application)
+    db.session.commit()
+    flash('Application withdrawn successfully.', 'success')
+    return redirect(url_for('student_dashboard'))
+
+@app.route('/student/drive/<int:drive_id>')
+@login_required
+@student_required
+def drive_detail_student(drive_id):
+    drive = PlacementDrive.query.get_or_404(drive_id)
+    return render_template('student/drive_detail.html', drive=drive)
+
 @app.route('/student/profile', methods=['GET', 'POST'])
 @login_required
 @student_required
@@ -429,7 +547,6 @@ def student_history():
     student = Student.query.filter_by(user_id=current_user.id).first()
     apps    = Application.query.filter_by(student_id=student.id).all()
     return render_template('student/history.html', applications=apps)
-
 
 if __name__ == '__main__':
     app.run(debug=True)

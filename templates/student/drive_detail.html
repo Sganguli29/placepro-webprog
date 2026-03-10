@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>{{ drive.job_title }}</h2>
+<div class="card mt-3">
+  <div class="card-body">
+    <p><strong>Company:</strong> {{ drive.company.company_name }}</p>
+    <p><strong>Industry:</strong> {{ drive.company.industry }}</p>
+    <p><strong>Job Description:</strong> {{ drive.job_description }}</p>
+    <p><strong>Eligibility Criteria:</strong> {{ drive.eligibility_criteria }}</p>
+    <p><strong>Required Skills:</strong> {{ drive.required_skills }}</p>
+    <p><strong>Experience Required:</strong> {{ drive.experience_required }}</p>
+    <p><strong>Salary Range:</strong> {{ drive.salary_range }}</p>
+    <p><strong>Deadline:</strong>
+      {{ drive.deadline.strftime('%d %b %Y') if drive.deadline else 'N/A' }}
+    </p>
+  </div>
+</div>
+<a href="{{ url_for('student_dashboard') }}" class="btn btn-secondary mt-3">← Back</a>
+{% endblock %}
