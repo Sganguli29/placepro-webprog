@@ -23,6 +23,12 @@ class Student(db.Model):
     skills          = db.Column(db.Text)   # comma-separated skills
     resume_filename = db.Column(db.String(200))
     is_blacklisted  = db.Column(db.Boolean, default=False)
+    # ── Profile Enhancements ──
+    graduation_year = db.Column(db.Integer)
+    about           = db.Column(db.Text)
+    linkedin        = db.Column(db.String(200))
+    github          = db.Column(db.String(200))
+    portfolio_url   = db.Column(db.String(200))
     user            = db.relationship('User', backref='student_profile')
 
 

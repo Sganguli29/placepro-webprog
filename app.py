@@ -1,4 +1,4 @@
-from flask import Flask, render_template, redirect, url_for, flash, request
+from flask import Flask, render_template, redirect, url_for, flash, request, jsonify
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -6,6 +6,13 @@ from config import Config
 from models import db, User, Student, Company, PlacementDrive, Application
 from functools import wraps
 import os
+from resume_parser import parse_resume
+from utils import (
+    compute_match_score, compute_skills_gap, compute_resume_quality,
+    compute_profile_completeness, get_recommendations,
+    compute_student_progress, drives_approaching_deadline, days_until,
+    score_label, score_color, quality_label
+)
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -63,6 +70,26 @@ def seed_admin():
 with app.app_context():
     db.create_all()
     seed_admin()
+
+    # ── Safe column migrations for SQLite ────────────────────────────────────
+    # db.create_all() does NOT alter existing tables; we must use ALTER TABLE.
+    # Each statement is wrapped in try/except so re-running is harmless.
+    _new_cols = [
+        ("student", "graduation_year", "INTEGER"),
+        ("student", "about",           "TEXT"),
+        ("student", "linkedin",        "VARCHAR(200)"),
+        ("student", "github",          "VARCHAR(200)"),
+        ("student", "portfolio_url",   "VARCHAR(200)"),
+    ]
+    with db.engine.connect() as _conn:
+        for _table, _col, _type in _new_cols:
+            try:
+                _conn.execute(db.text(f"ALTER TABLE {_table} ADD COLUMN {_col} {_type}"))
+                _conn.commit()
+                print(f"[migrate] Added column: {_table}.{_col}")
+            except Exception:
+                pass   # column already exists — safe to ignore
+
 
 @app.route('/')
 def index():
@@ -454,29 +481,55 @@ def update_status(id):
 @student_required
 def student_dashboard():
     student = Student.query.filter_by(user_id=current_user.id).first()
-    search  = request.args.get('search', '')
+    search       = request.args.get('search', '')
+    only_eligible = request.args.get('eligible') == '1'
+
+    all_approved = PlacementDrive.query.filter_by(status='Approved').all()
+
     if search:
-        drives = PlacementDrive.query.filter(
-            PlacementDrive.status == 'Approved',
-            (PlacementDrive.job_title.ilike(f'%{search}%')) |
-            (PlacementDrive.required_skills.ilike(f'%{search}%'))
-        ).all()
-        company_drives = PlacementDrive.query.join(Company).filter(
-            PlacementDrive.status == 'Approved',
-            Company.company_name.ilike(f'%{search}%')
-        ).all()
-        drive_ids = {d.id for d in drives}
-        for d in company_drives:
-            if d.id not in drive_ids:
-                drives.append(d)
-                drive_ids.add(d.id)
+        sl = search.lower()
+        drives = [
+            d for d in all_approved
+            if sl in (d.job_title or '').lower()
+            or sl in (d.required_skills or '').lower()
+            or sl in (d.company.company_name or '').lower()
+        ]
     else:
-        drives = PlacementDrive.query.filter_by(status='Approved').all()
+        drives = all_approved
+
+    # CGPA eligibility filter
+    if only_eligible and student.cgpa:
+        import re as _re
+        def _eligible(drive):
+            m = _re.search(r'(\d+\.?\d*)', drive.eligibility_criteria or '')
+            return student.cgpa >= float(m.group(1)) if m else True
+        drives = [d for d in drives if _eligible(d)]
+
     my_apps     = Application.query.filter_by(student_id=student.id).all()
     applied_ids = [a.drive_id for a in my_apps]
+
+    # Compute match scores for every drive
+    match_scores = {d.id: compute_match_score(student, d)[0] for d in drives}
+
+    # Sort drives by match score descending
+    drives.sort(key=lambda d: -match_scores[d.id])
+
+    # Deadline alerts (next 5 days, unapplied)
+    unapplied_drives = [d for d in all_approved if d.id not in applied_ids]
+    deadline_alerts  = drives_approaching_deadline(unapplied_drives, days=5)
+
+    # Top-3 recommendations
+    recommendations = get_recommendations(student, all_approved, applied_ids, top_n=3)
+
+    completeness = compute_profile_completeness(student)
+
     return render_template('student/dashboard.html',
         student=student, drives=drives,
-        my_apps=my_apps, applied_ids=applied_ids, search=search)
+        my_apps=my_apps, applied_ids=applied_ids, search=search,
+        match_scores=match_scores, score_label=score_label, score_color=score_color,
+        recommendations=recommendations, deadline_alerts=deadline_alerts,
+        completeness=completeness, only_eligible=only_eligible,
+        days_until=days_until)
 
 @app.route('/student/apply/<int:drive_id>')
 @login_required
@@ -504,18 +557,27 @@ def withdraw_application(application_id):
         return redirect(url_for('student_dashboard'))
     if application.status != 'Applied':
         flash('You can only withdraw applications that are still pending.', 'warning')
-        return redirect(url_for('student_dashboard'))
+        return redirect(url_for('student_history'))
     db.session.delete(application)
     db.session.commit()
     flash('Application withdrawn successfully.', 'success')
-    return redirect(url_for('student_dashboard'))
+    return redirect(url_for('student_history'))
 
 @app.route('/student/drive/<int:drive_id>')
 @login_required
 @student_required
 def drive_detail_student(drive_id):
-    drive = PlacementDrive.query.get_or_404(drive_id)
-    return render_template('student/drive_detail.html', drive=drive)
+    drive   = PlacementDrive.query.get_or_404(drive_id)
+    student = Student.query.filter_by(user_id=current_user.id).first()
+    matching, missing = compute_skills_gap(student, drive)
+    score, breakdown  = compute_match_score(student, drive)
+    already_applied   = Application.query.filter_by(
+        student_id=student.id, drive_id=drive_id).first() is not None
+    return render_template('student/drive_detail.html',
+        drive=drive, matching=matching, missing=missing,
+        score=score, breakdown=breakdown,
+        score_label=score_label(score), score_color=score_color(score),
+        already_applied=already_applied)
 
 @app.route('/student/profile', methods=['GET', 'POST'])
 @login_required
@@ -523,11 +585,17 @@ def drive_detail_student(drive_id):
 def student_profile():
     student = Student.query.filter_by(user_id=current_user.id).first()
     if request.method == 'POST':
-        student.full_name  = request.form.get('full_name')
-        student.phone      = request.form.get('phone')
-        student.department = request.form.get('department')
-        student.cgpa       = float(request.form.get('cgpa') or 0)
-        student.skills     = request.form.get('skills')
+        student.full_name       = request.form.get('full_name')
+        student.phone           = request.form.get('phone')
+        student.department      = request.form.get('department')
+        student.cgpa            = float(request.form.get('cgpa') or 0) or None
+        student.skills          = request.form.get('skills')
+        student.about           = request.form.get('about')
+        student.linkedin        = request.form.get('linkedin')
+        student.github          = request.form.get('github')
+        student.portfolio_url   = request.form.get('portfolio_url')
+        gy = request.form.get('graduation_year')
+        student.graduation_year = int(gy) if gy and gy.isdigit() else None
         if 'resume' in request.files:
             file = request.files['resume']
             if file.filename != '':
@@ -537,15 +605,81 @@ def student_profile():
         db.session.commit()
         flash('Profile updated successfully!', 'success')
         return redirect(url_for('student_profile'))
-    return render_template('student/profile.html', student=student)
+    quality_score, quality_tips = compute_resume_quality(student)
+    qlabel, qcolor = quality_label(quality_score)
+    completeness    = compute_profile_completeness(student)
+    is_placed       = any(a.status in ('Selected', 'Placed') for a in student.applications)
+    return render_template('student/profile.html',
+        student=student,
+        quality_score=quality_score, quality_tips=quality_tips,
+        qlabel=qlabel, qcolor=qcolor,
+        completeness=completeness, is_placed=is_placed)
 
 @app.route('/student/history')
 @login_required
 @student_required
 def student_history():
-    student = Student.query.filter_by(user_id=current_user.id).first()
-    apps    = Application.query.filter_by(student_id=student.id).all()
-    return render_template('student/history.html', applications=apps)
+    student  = Student.query.filter_by(user_id=current_user.id).first()
+    apps     = Application.query.filter_by(student_id=student.id).all()
+    progress = compute_student_progress(apps)
+    return render_template('student/history.html', applications=apps, progress=progress)
+
+
+@app.route('/student/progress')
+@login_required
+@student_required
+def student_progress():
+    student  = Student.query.filter_by(user_id=current_user.id).first()
+    apps     = Application.query.filter_by(student_id=student.id).all()
+    progress = compute_student_progress(apps)
+    quality_score, quality_tips = compute_resume_quality(student)
+    qlabel, qcolor = quality_label(quality_score)
+    completeness   = compute_profile_completeness(student)
+    score_breakdown = None
+    # best scored application for breakdown example
+    all_drives = PlacementDrive.query.filter_by(status='Approved').all()
+    applied_ids = [a.drive_id for a in apps]
+    recs = get_recommendations(student, all_drives, applied_ids, top_n=5)
+    return render_template('student/progress.html',
+        student=student, progress=progress, apps=apps,
+        quality_score=quality_score, quality_tips=quality_tips,
+        qlabel=qlabel, qcolor=qcolor,
+        completeness=completeness, recommendations=recs,
+        score_label=score_label, score_color=score_color)
+
+
+@app.route('/student/calendar')
+@login_required
+@student_required
+def student_calendar():
+    student     = Student.query.filter_by(user_id=current_user.id).first()
+    my_apps     = Application.query.filter_by(student_id=student.id).all()
+    applied_ids = {a.drive_id for a in my_apps}
+    all_drives  = PlacementDrive.query.filter_by(status='Approved').all()
+    # drives with deadlines, sorted soonest first
+    drives_with_dl = sorted(
+        [d for d in all_drives if d.deadline],
+        key=lambda d: d.deadline
+    )
+    return render_template('student/calendar.html',
+        drives=drives_with_dl, applied_ids=applied_ids,
+        days_until=days_until, student=student)
+
+
+@app.route('/admin/leaderboard')
+@login_required
+@admin_required
+def admin_leaderboard():
+    students = Student.query.all()
+    # Rank by: placed first, then CGPA desc, then skill count desc
+    def rank_key(s):
+        is_placed = any(a.status in ('Selected', 'Placed') for a in s.applications)
+        cgpa      = s.cgpa or 0
+        skills    = len([x for x in (s.skills or '').split(',') if x.strip()])
+        return (not is_placed, -cgpa, -skills)
+    students_ranked = sorted(students, key=rank_key)
+    return render_template('admin/leaderboard.html', students=students_ranked,
+        compute_profile_completeness=compute_profile_completeness)
 
 
 @app.route('/admin/charts')
@@ -571,6 +705,100 @@ def admin_charts():
         total_drives=PlacementDrive.query.count(),
         total_applications=Application.query.count()
     )
+
+# ── Resume Parser API ────────────────────────────────────────────────────────
+@app.route('/student/parse-resume', methods=['POST'])
+@login_required
+@student_required
+def parse_resume_api():
+    """
+    Accepts a PDF file upload or uses the student's existing resume.
+    Returns JSON with extracted fields.
+    """
+    student = Student.query.filter_by(user_id=current_user.id).first()
+
+    # 1. Use freshly uploaded file if provided
+    if 'resume' in request.files and request.files['resume'].filename != '':
+        file = request.files['resume']
+        filename = secure_filename(file.filename)
+        if not filename.lower().endswith('.pdf'):
+            return jsonify({'error': 'Only PDF files are supported.'}), 400
+        save_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        file.save(save_path)
+        # Also persist the filename on the student record
+        student.resume_filename = filename
+        db.session.commit()
+
+    # 2. Fall back to existing resume on disk
+    elif student.resume_filename:
+        filename = student.resume_filename
+        save_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        if not os.path.exists(save_path):
+            return jsonify({'error': 'Resume file not found on server.'}), 404
+    else:
+        return jsonify({'error': 'No resume uploaded yet. Please upload a PDF first.'}), 400
+
+    result = parse_resume(save_path)
+    # Pre-join skills list as comma string for easy form filling
+    result['skills_str'] = ', '.join(result.get('skills', []))
+    return jsonify(result)
+
+
+# ── Placement Heatmap ────────────────────────────────────────────────────────
+@app.route('/admin/heatmap')
+@login_required
+@admin_required
+def admin_heatmap():
+    # Pull every application joined with student dept and company name
+    rows = (
+        db.session.query(
+            Student.department,
+            Company.company_name,
+            Application.status
+        )
+        .join(Application, Application.student_id == Student.id)
+        .join(PlacementDrive, PlacementDrive.id == Application.drive_id)
+        .join(Company, Company.id == PlacementDrive.company_id)
+        .filter(Student.department.isnot(None))
+        .all()
+    )
+
+    # Unique sorted axes (skip blank departments)
+    departments = sorted({r.department for r in rows if r.department and r.department.strip()})
+    companies   = sorted({r.company_name for r in rows})
+
+    # Build two matrices: all applications + placements-only
+    apps_matrix   = {d: {c: 0 for c in companies} for d in departments}
+    placed_matrix = {d: {c: 0 for c in companies} for d in departments}
+
+    for r in rows:
+        if not r.department or not r.department.strip():
+            continue
+        apps_matrix[r.department][r.company_name] += 1
+        if r.status in ('Selected', 'Placed'):
+            placed_matrix[r.department][r.company_name] += 1
+
+    # Row totals (for sidebar bar chart feel)
+    dept_totals = {d: sum(apps_matrix[d].values())    for d in departments}
+    dept_placed = {d: sum(placed_matrix[d].values())  for d in departments}
+
+    # Overall max values for intensity scaling
+    max_apps   = max((apps_matrix[d][c]   for d in departments for c in companies), default=1) or 1
+    max_placed = max((placed_matrix[d][c] for d in departments for c in companies), default=1) or 1
+
+    # Column totals (computed here — Jinja2 has no 'extract' filter)
+    col_totals_apps   = {c: sum(apps_matrix[d][c]   for d in departments) for c in companies}
+    col_totals_placed = {c: sum(placed_matrix[d][c] for d in departments) for c in companies}
+
+    return render_template('admin/heatmap.html',
+        departments=departments, companies=companies,
+        apps_matrix=apps_matrix, placed_matrix=placed_matrix,
+        dept_totals=dept_totals, dept_placed=dept_placed,
+        max_apps=max_apps, max_placed=max_placed,
+        col_totals_apps=col_totals_apps, col_totals_placed=col_totals_placed,
+        total_applications=len(rows),
+        total_placements=sum(1 for r in rows if r.status in ('Selected', 'Placed')))
+
 
 if __name__ == '__main__':
     app.run(debug=True)
